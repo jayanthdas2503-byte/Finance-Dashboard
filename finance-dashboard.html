@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meridian Finance — Analytics Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.4/chart.umd.min.js"></script>
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --bg-deep:#080B12;
+  --bg-base:#0B0F18;
+  --bg-panel:#10141F;
+  --bg-panel-2:#141925;
+  --bg-elevated:#171D2C;
+  --line:rgba(255,255,255,0.07);
+  --line-soft:rgba(255,255,255,0.04);
+  --emerald:#1FCE8A;
+  --emerald-soft:rgba(31,206,138,0.14);
+  --emerald-dim:#15a06b;
+  --navy-accent:#5B8DEF;
+  --navy-accent-soft:rgba(91,141,239,0.14);
+  --amber:#F0B254;
+  --amber-soft:rgba(240,178,84,0.14);
+  --red:#F0697B;
+  --red-soft:rgba(240,105,123,0.14);
+  --text-1:#EDF1F7;
+  --text-2:#9AA6B8;
+  --text-3:#5E6B80;
+  --radius-lg:18px;
+  --radius-md:14px;
+  --radius-sm:10px;
+  --mono:'JetBrains Mono',monospace;
+  --sans:'Inter',sans-serif;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:var(--sans);
+  background:
+    radial-gradient(circle at 12% 8%, rgba(91,141,239,0.07), transparent 40%),
+    radial-gradient(circle at 88% 0%, rgba(31,206,138,0.06), transparent 45%),
+    var(--bg-deep);
+  color:var(--text-1);
+  min-height:100vh;
+  -webkit-font-smoothing:antialiased;
+}
+::-webkit-scrollbar{width:8px;height:8px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.10);border-radius:8px;}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,0.18);}
+a{color:inherit;text-decoration:none;}
+button{font-family:inherit;}
+.mono{font-family:var(--mono);font-feature-settings:"tnum";}
+:focus-visible{outline:2px solid var(--emerald);outline-offset:2px;border-radius:6px;}
+@media (prefers-reduced-motion: reduce){*{animation-duration:0.001ms !important;transition-duration:0.001ms !important;}}
+
+/* ============ APP SHELL ============ */
+.app{display:grid;grid-template-columns:248px 1fr;min-height:100vh;}
+.app.collapsed{grid-template-columns:84px 1fr;}
+
+/* ---- Sidebar ---- */
+.sidebar{
+  background:linear-gradient(180deg, var(--bg-panel), var(--bg-base));
+  border-right:1px solid var(--line);
+  padding:22px 16px;
+  position:sticky;top:0;height:100vh;
+  display:flex;flex-direction:column;
+  overflow-y:auto;
+}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 26px;}
+.brand-mark{
+  width:34px;height:34px;border-radius:10px;flex-shrink:0;
+  background:linear-gradient(135deg, var(--emerald), var(--navy-accent));
+  display:flex;align-items:center;justify-content:center;
+  font-weight:800;font-size:15px;color:#06150f;
+  box-shadow:0 4px 18px rgba(31,206,138,0.35);
+}
+.brand-name{font-weight:700;font-size:15.5px;letter-spacing:-0.01em;white-space:nowrap;}
+.brand-sub{font-size:11px;color:var(--text-3);font-weight:500;white-space:nowrap;}
+.app.collapsed .brand-text,.app.collapsed .nav-label,.app.collapsed .nav-section-title,.app.collapsed .user-meta{display:none;}
+
+.nav-section-title{font-size:10.5px;text-transform:uppercase;letter-spacing:0.08em;color:var(--text-3);font-weight:700;padding:14px 12px 8px;}
+.nav-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;}
+.nav-item{
+  display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;
+  color:var(--text-2);font-size:13.5px;font-weight:500;cursor:pointer;
+  transition:background .15s,color .15s; position:relative;
+}
+.nav-item svg{width:18px;height:18px;flex-shrink:0;}
+.nav-item:hover{background:var(--bg-elevated);color:var(--text-1);}
+.nav-item.active{background:var(--emerald-soft);color:var(--emerald);}
+.nav-item.active::before{
+  content:'';position:absolute;left:-16px;top:50%;transform:translateY(-50%);
+  width:3px;height:18px;background:var(--emerald);border-radius:0 4px 4px 0;
+}
+.app.collapsed .nav-item.active::before{display:none;}
+.sidebar-footer{margin-top:auto;padding-top:14px;border-top:1px solid var(--line);}
+.user-card{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;}
+.avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#5B8DEF,#1FCE8A);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#06150f;}
+.user-meta{min-width:0;}
+.user-name{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.user-role{font-size:11px;color:var(--text-3);white-space:nowrap;}
+.collapse-btn{
+  margin-top:10px;width:100%;background:var(--bg-elevated);border:1px solid var(--line);color:var(--text-2);
+  border-radius:10px;padding:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.collapse-btn:hover{color:var(--text-1);}
+
+/* ---- Main / Header ---- */
+.main{display:flex;flex-direction:column;min-width:0;}
+.topbar{
+  position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:18px;
+  padding:14px 28px;
+  background:rgba(11,15,24,0.78);backdrop-filter:blur(16px) saturate(140%);
+  border-bottom:1px solid var(--line);
+}
+.page-title{font-size:18px;font-weight:700;letter-spacing:-0.01em;white-space:nowrap;}
+.page-sub{font-size:12px;color:var(--text-3);margin-top:1px;}
+.search-box{
+  flex:1;max-width:380px;display:flex;align-items:center;gap:8px;
+  background:var(--bg-panel-2);border:1px solid var(--line);border-radius:11px;
+  padding:9px 13px;color:var(--text-2);
+}
+.search-box input{background:none;border:none;outline:none;color:var(--text-1);font-size:13px;width:100%;font-family:inherit;}
+.search-box svg{width:15px;height:15px;color:var(--text-3);flex-shrink:0;}
+.kbd{font-size:10.5px;color:var(--text-3);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-family:var(--mono);}
+.topbar-right{display:flex;align-items:center;gap:10px;margin-left:auto;}
+.date-range{
+  display:flex;align-items:center;gap:7px;background:var(--bg-panel-2);border:1px solid var(--line);
+  border-radius:11px;padding:8px 13px;font-size:12.5px;color:var(--text-2);cursor:pointer;white-space:nowrap;
+}
+.date-range svg{width:14px;height:14px;}
+.date-range strong{color:var(--text-1);font-weight:600;}
+.icon-btn{
+  width:38px;height:38px;border-radius:11px;background:var(--bg-panel-2);border:1px solid var(--line);
+  display:flex;align-items:center;justify-content:center;color:var(--text-2);cursor:pointer;position:relative;
+}
+.icon-btn:hover{color:var(--text-1);border-color:rgba(255,255,255,0.14);}
+.icon-btn svg{width:17px;height:17px;}
+.badge-dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--red);border:1.5px solid var(--bg-base);}
+.profile-chip{display:flex;align-items:center;gap:9px;padding:5px 10px 5px 6px;border-radius:11px;background:var(--bg-panel-2);border:1px solid var(--line);cursor:pointer;}
+.profile-chip .avatar{width:28px;height:28px;font-size:11px;}
+.profile-chip svg{width:13px;height:13px;color:var(--text-3);}
+
+/* ---- content ---- */
+.content{padding:24px 28px 60px;display:flex;flex-direction:column;gap:22px;}
+.grid12{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;}
+.col-2{grid-column:span 2;}.col-3{grid-column:span 3;}.col-4{grid-column:span 4;}
+.col-5{grid-column:span 5;}.col-6{grid-column:span 6;}.col-7{grid-column:span 7;}
+.col-8{grid-column:span 8;}.col-9{grid-column:span 9;}.col-12{grid-column:span 12;}
+
+.panel{
+  background:linear-gradient(160deg, rgba(255,255,255,0.035), rgba(255,255,255,0) 40%), var(--bg-panel);
+  border:1px solid var(--line);
+  border-radius:var(--radius-lg);
+  box-shadow:0 1px 0 rgba(255,255,255,0.03) inset, 0 18px 40px -24px rgba(0,0,0,0.6);
+  position:relative;
+}
+.panel-pad{padding:18px 20px;}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px;}
+.panel-title{font-size:13.5px;font-weight:700;letter-spacing:-0.005em;}
+.panel-title-sub{font-size:11.5px;color:var(--text-3);margin-top:2px;}
+.chip{font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:7px;white-space:nowrap;}
+.chip-emerald{background:var(--emerald-soft);color:var(--emerald);}
+.chip-amber{background:var(--amber-soft);color:var(--amber);}
+.chip-red{background:var(--red-soft);color:var(--red);}
+.chip-navy{background:var(--navy-accent-soft);color:var(--navy-accent);}
+
+/* ---- KPI cards ---- */
+.kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;}
+.kpi-card{padding:16px 17px 14px;display:flex;flex-direction:column;gap:10px;overflow:hidden;}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;}
+.kpi-icon{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.kpi-icon svg{width:15px;height:15px;}
+.kpi-label{font-size:11.5px;color:var(--text-2);font-weight:600;}
+.kpi-value{font-family:var(--mono);font-size:21px;font-weight:700;letter-spacing:-0.01em;transition:opacity .3s;}
+.kpi-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.kpi-delta{display:flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;font-family:var(--mono);}
+.kpi-delta svg{width:11px;height:11px;}
+.kpi-spark{width:78px;height:28px;}
+.up{color:var(--emerald);}
+.down{color:var(--red);}
+.flash{animation:flash .8s ease;}
+@keyframes flash{0%{background:rgba(31,206,138,0.18);} 100%{background:transparent;}}
+
+/* chart card heights */
+.chart-box{position:relative;}
+.h-260{height:260px;}
+.h-220{height:220px;}
+.h-200{height:200px;}
+.h-180{height:180px;}
+
+/* legend */
+.legend-row{display:flex;gap:16px;flex-wrap:wrap;}
+.legend-item{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-2);}
+.legend-dot{width:8px;height:8px;border-radius:50%;}
+
+/* gauge */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:6px;}
+.gauge-value{font-family:var(--mono);font-size:30px;font-weight:800;margin-top:-58px;}
+.gauge-label{font-size:11px;color:var(--text-3);margin-bottom:8px;}
+.gauge-foot{display:flex;gap:18px;margin-top:6px;}
+.gauge-foot div{text-align:center;}
+.gauge-foot .v{font-family:var(--mono);font-weight:700;font-size:13px;}
+.gauge-foot .l{font-size:10px;color:var(--text-3);}
+
+/* donut center */
+.donut-wrap{position:relative;}
+.donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;}
+.donut-center .v{font-family:var(--mono);font-size:22px;font-weight:800;}
+.donut-center .l{font-size:10.5px;color:var(--text-3);}
+
+/* AI insights */
+.ai-band{
+  background:linear-gradient(135deg, rgba(31,206,138,0.06), rgba(91,141,239,0.05));
+  border:1px solid rgba(31,206,138,0.18);
+  border-radius:var(--radius-lg);padding:20px 22px;
+  position:relative;overflow:hidden;
+}
+.ai-band::before{
+  content:'';position:absolute;inset:0;border-radius:var(--radius-lg);
+  background:linear-gradient(120deg, transparent, rgba(31,206,138,0.10), transparent);
+  background-size:200% 100%;animation:scan 6s linear infinite;pointer-events:none;
+}
+@keyframes scan{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+.ai-head{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.ai-pulse{width:9px;height:9px;border-radius:50%;background:var(--emerald);box-shadow:0 0 0 0 rgba(31,206,138,0.6);animation:pulse 2s infinite;}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(31,206,138,0.55);}70%{box-shadow:0 0 0 8px rgba(31,206,138,0);}100%{box-shadow:0 0 0 0 rgba(31,206,138,0);}}
+.ai-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;}
+.ai-card{
+  background:rgba(13,18,28,0.65);border:1px solid var(--line);border-radius:13px;
+  padding:14px;display:flex;flex-direction:column;gap:8px;
+}
+.ai-card .ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;}
+.ai-card .ic svg{width:14px;height:14px;}
+.ai-card .t{font-size:12px;font-weight:700;}
+.ai-card .d{font-size:11.5px;color:var(--text-2);line-height:1.45;}
+.ai-card .conf{font-size:10px;color:var(--text-3);margin-top:auto;display:flex;align-items:center;gap:6px;}
+.conf-bar{flex:1;height:3px;background:var(--line);border-radius:3px;overflow:hidden;}
+.conf-fill{height:100%;background:var(--emerald);}
+
+/* table */
+.table-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap;}
+.tt-search{display:flex;align-items:center;gap:7px;background:var(--bg-panel-2);border:1px solid var(--line);border-radius:10px;padding:7px 11px;flex:1;max-width:260px;}
+.tt-search input{background:none;border:none;outline:none;color:var(--text-1);font-size:12.5px;width:100%;font-family:inherit;}
+.tt-search svg{width:13px;height:13px;color:var(--text-3);}
+.tt-select{background:var(--bg-panel-2);border:1px solid var(--line);border-radius:10px;padding:7px 10px;color:var(--text-2);font-size:12px;font-family:inherit;}
+.tt-btn{display:flex;align-items:center;gap:6px;background:var(--bg-panel-2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font-size:12px;color:var(--text-2);cursor:pointer;font-weight:600;}
+.tt-btn:hover{color:var(--text-1);border-color:rgba(255,255,255,0.15);}
+.tt-btn svg{width:13px;height:13px;}
+.tt-btn.primary{background:var(--emerald);color:#06150f;border-color:transparent;}
+.tt-btn.primary:hover{background:var(--emerald-dim);color:#06150f;}
+table{width:100%;border-collapse:collapse;}
+thead th{
+  text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-3);
+  font-weight:700;padding:10px 12px;border-bottom:1px solid var(--line);cursor:pointer;white-space:nowrap;user-select:none;
+}
+thead th:hover{color:var(--text-2);}
+thead th .sort-arrow{font-size:9px;margin-left:4px;opacity:.6;}
+tbody td{padding:12px 12px;font-size:12.8px;border-bottom:1px solid var(--line-soft);color:var(--text-1);white-space:nowrap;}
+tbody tr{transition:background .12s;}
+tbody tr:hover{background:rgba(255,255,255,0.025);}
+.cat-tag{font-size:11px;padding:3px 8px;border-radius:6px;background:var(--bg-elevated);color:var(--text-2);border:1px solid var(--line);}
+.status-pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;padding:3px 9px;border-radius:20px;}
+.status-pill::before{content:'';width:5px;height:5px;border-radius:50%;}
+.status-completed{background:var(--emerald-soft);color:var(--emerald);}
+.status-completed::before{background:var(--emerald);}
+.status-pending{background:var(--amber-soft);color:var(--amber);}
+.status-pending::before{background:var(--amber);}
+.status-failed{background:var(--red-soft);color:var(--red);}
+.status-failed::before{background:var(--red);}
+.amt-pos{color:var(--emerald);font-family:var(--mono);font-weight:600;}
+.amt-neg{color:var(--text-1);font-family:var(--mono);font-weight:600;}
+.table-foot{display:flex;align-items:center;justify-content:space-between;margin-top:14px;font-size:11.5px;color:var(--text-3);}
+.pager{display:flex;gap:6px;}
+.pager button{width:26px;height:26px;border-radius:7px;background:var(--bg-panel-2);border:1px solid var(--line);color:var(--text-2);cursor:pointer;font-size:11px;}
+.pager button.active{background:var(--emerald-soft);color:var(--emerald);border-color:transparent;}
+
+/* widgets */
+.widget-list{display:flex;flex-direction:column;gap:2px;}
+.w-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line-soft);}
+.w-row:last-child{border-bottom:none;}
+.w-left{display:flex;align-items:center;gap:10px;min-width:0;}
+.w-ic{width:32px;height:32px;border-radius:9px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;}
+.w-name{font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.w-sub{font-size:11px;color:var(--text-3);}
+.w-right{text-align:right;flex-shrink:0;}
+.w-amt{font-family:var(--mono);font-size:12.5px;font-weight:700;}
+.w-tag{font-size:10.5px;}
+
+.fx-row{display:flex;align-items:center;justify-content:space-between;padding:9px 2px;border-bottom:1px solid var(--line-soft);}
+.fx-row:last-child{border-bottom:none;}
+.fx-pair{font-size:12.5px;font-weight:700;font-family:var(--mono);}
+.fx-rate{font-size:12.5px;font-family:var(--mono);}
+.fx-chg{font-size:11px;font-family:var(--mono);font-weight:600;}
+
+.goal{margin-bottom:14px;}
+.goal:last-child{margin-bottom:0;}
+.goal-top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px;}
+.goal-top .name{font-weight:600;}
+.goal-top .pct{font-family:var(--mono);color:var(--text-2);}
+.goal-bar{height:7px;border-radius:6px;background:var(--bg-elevated);overflow:hidden;}
+.goal-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,var(--emerald-dim),var(--emerald));}
+
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;}
+.cal-dow{font-size:9.5px;color:var(--text-3);font-weight:700;padding-bottom:4px;}
+.cal-day{font-size:11.5px;color:var(--text-2);padding:6px 0;border-radius:7px;position:relative;}
+.cal-day.muted{color:var(--text-3);opacity:.35;}
+.cal-day.today{background:var(--emerald);color:#06150f;font-weight:700;}
+.cal-day.event::after{content:'';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);width:3px;height:3px;border-radius:50%;background:var(--amber);}
+.cal-events{margin-top:12px;display:flex;flex-direction:column;gap:8px;}
+.cal-ev{display:flex;align-items:center;gap:9px;font-size:11.5px;}
+.cal-ev .dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.cal-ev .d{color:var(--text-3);font-family:var(--mono);font-size:10.5px;flex-shrink:0;width:38px;}
+
+.portfolio-total{display:flex;align-items:baseline;gap:8px;margin-bottom:4px;}
+.portfolio-total .v{font-family:var(--mono);font-size:24px;font-weight:800;}
+.holdings{margin-top:14px;display:flex;flex-direction:column;gap:10px;}
+.hold-row{display:flex;align-items:center;justify-content:space-between;}
+.hold-left{display:flex;align-items:center;gap:9px;}
+.hold-sym{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;background:var(--bg-elevated);}
+.hold-name{font-size:12px;font-weight:600;}
+.hold-sub{font-size:10.5px;color:var(--text-3);}
+.hold-right{text-align:right;}
+.hold-val{font-family:var(--mono);font-size:12px;font-weight:700;}
+
+footer.app-foot{padding:18px 28px 32px;color:var(--text-3);font-size:11.5px;display:flex;justify-content:space-between;border-top:1px solid var(--line);margin-top:6px;}
+
+/* dropdowns */
+.dropdown{position:relative;}
+.dropdown-panel{
+  position:absolute;top:calc(100% + 10px);right:0;min-width:280px;z-index:50;
+  background:var(--bg-elevated);border:1px solid var(--line);border-radius:14px;padding:8px;
+  box-shadow:0 24px 48px -12px rgba(0,0,0,0.55);display:none;
+}
+.dropdown.open .dropdown-panel{display:block;}
+.dd-item{padding:10px 12px;border-radius:9px;font-size:12.5px;cursor:pointer;display:flex;gap:10px;align-items:flex-start;}
+.dd-item:hover{background:var(--bg-panel-2);}
+.dd-item svg{width:15px;height:15px;flex-shrink:0;margin-top:1px;}
+.dd-title{font-weight:600;color:var(--text-1);font-size:12px;}
+.dd-sub{font-size:11px;color:var(--text-3);margin-top:1px;}
+.dd-head{padding:8px 10px;font-size:11px;font-weight:700;color:var(--text-3);text-transform:uppercase;letter-spacing:.05em;}
+
+/* mobile */
+.mobile-toggle{display:none;}
+@media (max-width: 1180px){
+  .ai-grid{grid-template-columns:repeat(3,1fr);}
+  .col-3,.col-4{grid-column:span 6;}
+  .col-8,.col-9{grid-column:span 12;}
+  .kpi-row{grid-template-columns:repeat(3,1fr);}
+}
+@media (max-width: 900px){
+  .app{grid-template-columns:1fr;}
+  .sidebar{position:fixed;left:-280px;width:248px;z-index:100;transition:left .2s;box-shadow:30px 0 60px rgba(0,0,0,0.5);}
+  .sidebar.mobile-open{left:0;}
+  .mobile-toggle{display:flex;}
+  .search-box{display:none;}
+  .col-6,.col-12,.col-3,.col-4{grid-column:span 12;}
+  .kpi-row{grid-template-columns:repeat(2,1fr);}
+  .ai-grid{grid-template-columns:repeat(2,1fr);}
+  .date-range span{display:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="app" id="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">M</div>
+      <div class="brand-text">
+        <div class="brand-name">Meridian</div>
+        <div class="brand-sub">Finance OS</div>
+      </div>
+    </div>
+
+    <div class="nav-section-title">Overview</div>
+    <ul class="nav-list">
+      <li class="nav-item active" data-page="Dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span class="nav-label">Dashboard</span></li>
+      <li class="nav-item" data-page="Accounts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg><span class="nav-label">Accounts</span></li>
+      <li class="nav-item" data-page="Transactions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l-4 4 4 4"/><path d="M3 14h13a4 4 0 0 0 4-4"/><path d="M17 14l4-4-4-4"/><path d="M21 10H8a4 4 0 0 0-4 4"/></svg><span class="nav-label">Transactions</span></li>
+    </ul>
+
+    <div class="nav-section-title">Planning</div>
+    <ul class="nav-list">
+      <li class="nav-item" data-page="Budgeting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg><span class="nav-label">Budgeting</span></li>
+      <li class="nav-item" data-page="Investments"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 3 6-8"/><path d="M14 6h4v4"/></svg><span class="nav-label">Investments</span></li>
+      <li class="nav-item" data-page="Invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l3 3v17l-3-2-3 2-3-2-3 2V2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span class="nav-label">Invoices</span></li>
+      <li class="nav-item" data-page="Expenses"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg><span class="nav-label">Expenses</span></li>
+    </ul>
+
+    <div class="nav-section-title">Intelligence</div>
+    <ul class="nav-list">
+      <li class="nav-item" data-page="Reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M14 3v6h6"/></svg><span class="nav-label">Reports</span></li>
+      <li class="nav-item" data-page="Forecasting"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span class="nav-label">Forecasting</span></li>
+    </ul>
+
+    <div class="nav-section-title">System</div>
+    <ul class="nav-list">
+      <li class="nav-item" data-page="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span class="nav-label">Settings</span></li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="user-card">
+        <div class="avatar">RK</div>
+        <div class="user-meta">
+          <div class="user-name">Riya Kapoor</div>
+          <div class="user-role">CFO · Meridian Labs</div>
+        </div>
+      </div>
+      <button class="collapse-btn" id="collapseBtn" aria-label="Toggle sidebar width">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4v16M4 4h16v16H4z"/></svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+
+    <!-- ---- Topbar ---- -->
+    <header class="topbar">
+      <button class="icon-btn mobile-toggle" id="mobileToggle" aria-label="Open menu">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <div>
+        <div class="page-title">Dashboard</div>
+        <div class="page-sub">Welcome back, Riya · Here's your financial overview</div>
+      </div>
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="text" placeholder="Search transactions, invoices, reports…" aria-label="Global search">
+        <span class="kbd">⌘K</span>
+      </div>
+      <div class="topbar-right">
+        <div class="dropdown" id="dateDropdown">
+          <div class="date-range" id="dateRangeBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+            <span>Period:</span> <strong id="dateRangeLabel">Last 12 Months</strong>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:11px;height:11px;"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+          <div class="dropdown-panel" id="dateDropdownPanel">
+            <div class="dd-head">Select range</div>
+            <div class="dd-item" data-range="Last 30 Days"><div class="dd-title">Last 30 Days</div></div>
+            <div class="dd-item" data-range="Last Quarter"><div class="dd-title">Last Quarter</div></div>
+            <div class="dd-item" data-range="Last 12 Months"><div class="dd-title">Last 12 Months</div></div>
+            <div class="dd-item" data-range="Year to Date"><div class="dd-title">Year to Date</div></div>
+            <div class="dd-item" data-range="Custom Range"><div class="dd-title">Custom Range…</div></div>
+          </div>
+        </div>
+
+        <div class="dropdown" id="notifDropdown">
+          <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+            <span class="badge-dot"></span>
+          </button>
+          <div class="dropdown-panel" id="notifPanel" style="width:320px;">
+            <div class="dd-head">Notifications</div>
+            <div class="dd-item"><svg style="color:var(--red)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg><div><div class="dd-title">Cash flow risk detected</div><div class="dd-sub">Projected dip in week 3 of Aug · 4m ago</div></div></div>
+            <div class="dd-item"><svg style="color:var(--amber)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l3 3v17l-3-2-3 2-3-2-3 2V2z"/></svg><div><div class="dd-title">Invoice #INV-2291 overdue</div><div class="dd-sub">Nimbus Retail Co. · 3 days · 1h ago</div></div></div>
+            <div class="dd-item"><svg style="color:var(--emerald)" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg><div><div class="dd-title">Payroll batch processed</div><div class="dd-sub">$186,420 · 142 employees · 3h ago</div></div></div>
+          </div>
+        </div>
+
+        <div class="dropdown" id="profileDropdown">
+          <div class="profile-chip" id="profileBtn">
+            <div class="avatar">RK</div>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+          </div>
+          <div class="dropdown-panel" id="profilePanel">
+            <div class="dd-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><div class="dd-title">My Profile</div></div>
+            <div class="dd-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82"/></svg><div class="dd-title">Account Settings</div></div>
+            <div class="dd-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><div class="dd-title">Sign Out</div></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ---- Content ---- -->
+    <div class="content">
+
+      <!-- KPI ROW -->
+      <div class="kpi-row" id="kpiRow"></div>
+
+      <!-- CHART ROW 1 -->
+      <div class="grid12">
+        <div class="panel panel-pad col-8">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Revenue vs Expenses</div>
+              <div class="panel-title-sub">Monthly performance · last 12 months</div>
+            </div>
+            <span class="chip chip-emerald">+12.4% YoY</span>
+          </div>
+          <div class="legend-row" style="margin-bottom:10px;">
+            <div class="legend-item"><span class="legend-dot" style="background:#1FCE8A"></span>Revenue</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#F0697B"></span>Expenses</div>
+          </div>
+          <div class="chart-box h-260"><canvas id="revExpChart"></canvas></div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Profit Margin</div>
+              <div class="panel-title-sub">Current period</div>
+            </div>
+            <span class="chip chip-emerald">Healthy</span>
+          </div>
+          <div class="gauge-wrap">
+            <div class="chart-box" style="width:100%;height:160px;"><canvas id="marginGauge"></canvas></div>
+            <div class="gauge-value">26.7%</div>
+            <div class="gauge-label">Net margin</div>
+            <div class="gauge-foot">
+              <div><div class="v" style="color:var(--emerald)">31%</div><div class="l">Target</div></div>
+              <div><div class="v">22.4%</div><div class="l">Last period</div></div>
+              <div><div class="v" style="color:var(--emerald)">+4.3pp</div><div class="l">Change</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CHART ROW 2 -->
+      <div class="grid12">
+        <div class="panel panel-pad col-6">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Cash Flow Trend</div>
+              <div class="panel-title-sub">Operating cash flow, monthly net</div>
+            </div>
+            <span class="chip chip-red">Risk: Aug dip</span>
+          </div>
+          <div class="chart-box h-220"><canvas id="cashFlowChart"></canvas></div>
+        </div>
+
+        <div class="panel panel-pad col-6">
+          <div class="panel-head">
+            <div>
+              <div class="panel-title">Income Sources</div>
+              <div class="panel-title-sub">Revenue composition by stream</div>
+            </div>
+          </div>
+          <div class="legend-row" style="margin-bottom:8px;">
+            <div class="legend-item"><span class="legend-dot" style="background:#1FCE8A"></span>Product</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#5B8DEF"></span>Services</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#F0B254"></span>Subscriptions</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#6B7686"></span>Other</div>
+          </div>
+          <div class="chart-box h-200"><canvas id="incomeStackChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- CHART ROW 3 -->
+      <div class="grid12">
+        <div class="panel panel-pad col-4">
+          <div class="panel-head">
+            <div><div class="panel-title">Budget Utilization</div><div class="panel-title-sub">Fiscal year to date</div></div>
+          </div>
+          <div class="donut-wrap chart-box h-180">
+            <canvas id="budgetDonut"></canvas>
+            <div class="donut-center"><div class="v">78%</div><div class="l">utilized</div></div>
+          </div>
+          <div class="legend-row" style="margin-top:10px;justify-content:center;">
+            <div class="legend-item"><span class="legend-dot" style="background:#1FCE8A"></span>Used $3.12M</div>
+            <div class="legend-item"><span class="legend-dot" style="background:rgba(255,255,255,0.08)"></span>Remaining $0.88M</div>
+          </div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head">
+            <div><div class="panel-title">Expense Breakdown</div><div class="panel-title-sub">Current quarter</div></div>
+          </div>
+          <div class="chart-box h-180"><canvas id="expensePie"></canvas></div>
+          <div class="legend-row" style="margin-top:10px;justify-content:center;">
+            <div class="legend-item"><span class="legend-dot" style="background:#1FCE8A"></span>Payroll</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#5B8DEF"></span>Marketing</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#F0B254"></span>Ops</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#9B6BF0"></span>R&D</div>
+            <div class="legend-item"><span class="legend-dot" style="background:#6B7686"></span>Other</div>
+          </div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head">
+            <div><div class="panel-title">Forecasted Revenue</div><div class="panel-title-sub">AI projection · next 6 months</div></div>
+            <span class="chip chip-navy">94% confidence</span>
+          </div>
+          <div class="chart-box h-180"><canvas id="forecastChart"></canvas></div>
+        </div>
+      </div>
+
+      <!-- AI INSIGHTS -->
+      <div class="ai-band">
+        <div class="ai-head">
+          <span class="ai-pulse"></span>
+          <div class="panel-title" style="font-size:14px;">AI Financial Insights</div>
+          <span class="chip chip-emerald" style="margin-left:auto;">Updated 2 min ago</span>
+        </div>
+        <div class="ai-grid">
+          <div class="ai-card">
+            <div class="ic" style="background:var(--emerald-soft);color:var(--emerald);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 3 6-8"/></svg></div>
+            <div class="t">Revenue Growth</div>
+            <div class="d">Projected to reach $1.52M by Q4, driven by subscription renewals and a 9% lift in services pricing.</div>
+            <div class="conf">Confidence<div class="conf-bar"><div class="conf-fill" style="width:91%"></div></div>91%</div>
+          </div>
+          <div class="ai-card">
+            <div class="ic" style="background:var(--red-soft);color:var(--red);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></div>
+            <div class="t">Cash Flow Risk</div>
+            <div class="d">A short-term liquidity gap is likely in the third week of August due to overlapping payroll and vendor settlements.</div>
+            <div class="conf">Confidence<div class="conf-bar"><div class="conf-fill" style="width:84%;background:var(--red);"></div></div>84%</div>
+          </div>
+          <div class="ai-card">
+            <div class="ic" style="background:var(--amber-soft);color:var(--amber);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg></div>
+            <div class="t">Spending Anomaly</div>
+            <div class="d">Marketing spend rose 38% in May against a flat lead volume — outside the normal seasonal range.</div>
+            <div class="conf">Confidence<div class="conf-bar"><div class="conf-fill" style="width:88%;background:var(--amber);"></div></div>88%</div>
+          </div>
+          <div class="ai-card">
+            <div class="ic" style="background:var(--navy-accent-soft);color:var(--navy-accent);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></div>
+            <div class="t">Budget Recommendation</div>
+            <div class="d">Reallocate 6% of the underused R&D budget toward customer success to support renewal targets next quarter.</div>
+            <div class="conf">Confidence<div class="conf-bar"><div class="conf-fill" style="width:76%;background:var(--navy-accent);"></div></div>76%</div>
+          </div>
+          <div class="ai-card">
+            <div class="ic" style="background:var(--emerald-soft);color:var(--emerald);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V5a2 2 0 0 1 2-2h8l6 6v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M14 3v6h6"/></svg></div>
+            <div class="t">Monthly Summary</div>
+            <div class="d">Revenue up 12.4%, expenses up 5.6% — profit expanded for the third consecutive month with margin gains.</div>
+            <div class="conf">Confidence<div class="conf-bar"><div class="conf-fill" style="width:97%"></div></div>97%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TRANSACTIONS TABLE -->
+      <div class="panel panel-pad col-12">
+        <div class="panel-head">
+          <div>
+            <div class="panel-title">Recent Transactions</div>
+            <div class="panel-title-sub">All accounts · synced 2 minutes ago</div>
+          </div>
+        </div>
+        <div class="table-toolbar">
+          <div class="tt-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+            <input type="text" id="txSearch" placeholder="Search transactions…">
+          </div>
+          <select class="tt-select" id="categoryFilter">
+            <option value="">All Categories</option>
+          </select>
+          <select class="tt-select" id="statusFilter">
+            <option value="">All Statuses</option>
+            <option value="Completed">Completed</option>
+            <option value="Pending">Pending</option>
+            <option value="Failed">Failed</option>
+          </select>
+          <div style="margin-left:auto;display:flex;gap:8px;">
+            <button class="tt-btn" id="exportPdfBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l3 3v17l-3-2-3 2-3-2-3 2V2z"/></svg>Export PDF</button>
+            <button class="tt-btn primary" id="exportCsvBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>Export CSV</button>
+          </div>
+        </div>
+        <div style="overflow-x:auto;">
+          <table id="txTable">
+            <thead>
+              <tr>
+                <th data-key="date">Date<span class="sort-arrow"></span></th>
+                <th data-key="description">Description<span class="sort-arrow"></span></th>
+                <th data-key="category">Category<span class="sort-arrow"></span></th>
+                <th data-key="account">Account<span class="sort-arrow"></span></th>
+                <th data-key="amount">Amount<span class="sort-arrow"></span></th>
+                <th data-key="status">Status<span class="sort-arrow"></span></th>
+              </tr>
+            </thead>
+            <tbody id="txBody"></tbody>
+          </table>
+        </div>
+        <div class="table-foot">
+          <span id="txCount">Showing 0 of 0 transactions</span>
+          <div class="pager" id="pager"></div>
+        </div>
+      </div>
+
+      <!-- WIDGETS GRID -->
+      <div class="grid12">
+        <div class="panel panel-pad col-4">
+          <div class="panel-head"><div class="panel-title">Upcoming Invoices</div><span class="chip chip-navy">5 open</span></div>
+          <div class="widget-list" id="invoiceList"></div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head"><div class="panel-title">Payment Reminders</div><span class="chip chip-amber">2 due soon</span></div>
+          <div class="widget-list" id="reminderList"></div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head"><div class="panel-title">Investment Portfolio</div><span class="chip chip-emerald">+6.8% YTD</span></div>
+          <div class="portfolio-total"><span class="v mono">$2,841,920</span><span class="chip chip-emerald" style="margin-bottom:4px;">+6.8%</span></div>
+          <div class="chart-box" style="height:60px;"><canvas id="portfolioSpark"></canvas></div>
+          <div class="holdings" id="holdingsList"></div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head"><div class="panel-title">Currency Exchange</div><div class="panel-title-sub">Base: USD</div></div>
+          <div id="fxList"></div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head"><div class="panel-title">Financial Calendar</div><div class="panel-title-sub">August 2026</div></div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-events">
+            <div class="cal-ev"><span class="d">Aug 5</span><span class="dot" style="background:var(--emerald)"></span>Quarterly board review</div>
+            <div class="cal-ev"><span class="d">Aug 14</span><span class="dot" style="background:var(--amber)"></span>Vendor payments batch</div>
+            <div class="cal-ev"><span class="d">Aug 28</span><span class="dot" style="background:var(--navy-accent)"></span>Payroll run</div>
+          </div>
+        </div>
+
+        <div class="panel panel-pad col-4">
+          <div class="panel-head"><div class="panel-title">Goal Tracking</div><div class="panel-title-sub">FY2026 targets</div></div>
+          <div class="goal"><div class="goal-top"><span class="name">Annual Revenue — $14M</span><span class="pct">68%</span></div><div class="goal-bar"><div class="goal-fill" style="width:68%"></div></div></div>
+          <div class="goal"><div class="goal-top"><span class="name">Cash Reserve — $2M</span><span class="pct">82%</span></div><div class="goal-bar"><div class="goal-fill" style="width:82%"></div></div></div>
+          <div class="goal"><div class="goal-top"><span class="name">Debt Reduction — $500K</span><span class="pct">45%</span></div><div class="goal-bar"><div class="goal-fill" style="width:45%"></div></div></div>
+          <div class="goal"><div class="goal-top"><span class="name">Opex Efficiency — 18%</span><span class="pct">93%</span></div><div class="goal-bar"><div class="goal-fill" style="width:93%"></div></div></div>
+        </div>
+      </div>
+
+    </div>
+
+    <footer class="app-foot">
+      <span>© 2026 Meridian Finance OS · Data refreshed every 5 minutes</span>
+      <span>SOC 2 Type II · WCAG AA compliant</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+/* ===================== DATA ===================== */
+const months = ['Aug','Sep','Oct','Nov','Dec','Jan','Feb','Mar','Apr','May','Jun','Jul'];
+const revenue   = [892,915,940,968,1005,1042,1078,1110,1150,1188,1230,1284.5];
+const expenses  = [655,668,690,705,720,742,768,790,812,855,888,941.7];
+const cashFlow  = [118,96,132,108,84,142,176,98,-32,154,168,156.2];
+const incomeStreams = {
+  product:[420,432,448,460,478,495,512,528,548,560,580,604],
+  services:[280,288,296,304,312,322,332,340,352,362,372,386],
+  subs:[140,148,150,156,162,170,178,184,190,198,206,214],
+  other:[52,47,46,48,53,55,56,58,60,68,72,80.5]
+};
+const forecastHist = [1150,1188,1230,1284.5];
+const forecastFuture = [1340,1395,1452,1498,1545,1602];
+const forecastLow = [1300,1340,1380,1410,1440,1470];
+const forecastHigh = [1380,1450,1525,1585,1650,1735];
+
+/* ===================== ICONS ===================== */
+const icoRevenue = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>';
+const icoProfit  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 3 6-8"/><path d="M14 6h4v4"/></svg>';
+const icoCash    = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="14" rx="2.5"/><circle cx="12" cy="13" r="3"/></svg>';
+const icoOpex    = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>';
+const icoAR      = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10l-4 4 4 4"/><path d="M3 14h13a4 4 0 0 0 4-4"/></svg>';
+const icoAP      = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 14l4-4-4-4"/><path d="M21 10H8a4 4 0 0 0-4 4"/></svg>';
+
+const kpis = [
+  {label:'Total Revenue', value:1284500, prefix:'$', delta:12.4, dir:'up', good:true, icon:icoRevenue, color:'emerald', spark:revenue},
+  {label:'Net Profit', value:342800, prefix:'$', delta:8.1, dir:'up', good:true, icon:icoProfit, color:'emerald', spark:revenue.map((r,i)=>r-expenses[i])},
+  {label:'Cash Flow', value:156200, prefix:'$', delta:-3.2, dir:'down', good:false, icon:icoCash, color:'navy', spark:cashFlow},
+  {label:'Operating Expenses', value:941700, prefix:'$', delta:5.6, dir:'up', good:false, icon:icoOpex, color:'red', spark:expenses},
+  {label:'Accounts Receivable', value:238900, prefix:'$', delta:4.3, dir:'up', good:null, icon:icoAR, color:'amber', spark:[210,215,221,225,228,231,233,235,236,237,238,238.9]},
+  {label:'Accounts Payable', value:187300, prefix:'$', delta:-6.7, dir:'down', good:true, icon:icoAP, color:'emerald', spark:[230,222,215,210,205,200,196,193,190,189,188,187.3]},
+];
+
+const txCategories = ['Payroll','Software','Marketing','Travel','Office Supplies','Client Payment','Tax','Utilities','Consulting','Equipment'];
+const txAccounts = ['Operating · Chase 4471','Payroll · Chase 9023','Reserve · Mercury 1188','Card · Amex 7710'];
+const txDescriptions = {
+  'Payroll':['Bi-weekly payroll run','Contractor payout — design team','Executive bonus disbursement'],
+  'Software':['Salesforce subscription','AWS infrastructure billing','Figma team plan renewal'],
+  'Marketing':['Google Ads campaign','LinkedIn sponsored content','Trade show sponsorship'],
+  'Travel':['Client site visit — Chicago','Sales offsite flights','Hotel — quarterly summit'],
+  'Office Supplies':['Office furniture restock','Printer & supplies order','Pantry & facilities'],
+  'Client Payment':['Invoice INV-2207 received','Invoice INV-2214 received','Retainer payment — Q3'],
+  'Tax':['Estimated federal tax payment','State franchise tax','Payroll tax remittance'],
+  'Utilities':['Office electricity & internet','Cloud hosting overage','Phone & comms plan'],
+  'Consulting':['Legal counsel retainer','Audit firm engagement','HR compliance consulting'],
+  'Equipment':['MacBook Pro fleet refresh','Server hardware purchase','Conference room AV upgrade']
+};
+const statuses = ['Completed','Completed','Completed','Pending','Completed','Failed','Completed','Pending'];
+
+function genTransactions(n){
+  const out=[];
+  for(let i=0;i<n;i++){
+    const cat = txCategories[Math.floor(Math.random()*txCategories.length)];
+    const descArr = txDescriptions[cat];
+    const desc = descArr[Math.floor(Math.random()*descArr.length)];
+    const isIncome = cat==='Client Payment';
+    const amount = isIncome ? +(Math.random()*40000+4000).toFixed(2) : -(Math.random()*18000+200).toFixed(2);
+    const d = new Date(2026,6,25 - i);
+    out.push({
+      date: d.toISOString().slice(0,10),
+      description: desc,
+      category: cat,
+      account: txAccounts[Math.floor(Math.random()*txAccounts.length)],
+      amount: Number(amount),
+      status: statuses[Math.floor(Math.random()*statuses.length)]
+    });
+  }
+  return out;
+}
+let transactions = genTransactions(42);
+
+/* ===================== UTIL ===================== */
+function fmtMoney(v, withDecimals=false){
+  const sign = v<0?'-':'';
+  const abs = Math.abs(v);
+  return sign+'$'+abs.toLocaleString('en-US', withDecimals?{minimumFractionDigits:2,maximumFractionDigits:2}:{maximumFractionDigits:0});
+}
+function fmtCompact(v){
+  return '$'+ (v/1000).toLocaleString('en-US',{maximumFractionDigits:1})+'K';
+}
+Chart.defaults.font.family = "'Inter', sans-serif";
+Chart.defaults.color = '#9AA6B8';
+const gridColor = 'rgba(255,255,255,0.05)';
+
+/* ===================== KPI CARDS ===================== */
+const kpiRow = document.getElementById('kpiRow');
+const colorMap = {emerald:'var(--emerald)', red:'var(--red)', amber:'var(--amber)', navy:'var(--navy-accent)'};
+const softMap = {emerald:'var(--emerald-soft)', red:'var(--red-soft)', amber:'var(--amber-soft)', navy:'var(--navy-accent-soft)'};
+
+kpis.forEach((k,i)=>{
+  const card = document.createElement('div');
+  card.className='panel kpi-card';
+  const trendColor = k.good===null ? 'amber' : (k.good ? 'emerald' : 'red');
+  const arrowUp = k.dir==='up';
+  card.innerHTML = `
+    <div class="kpi-top">
+      <div class="kpi-icon" style="background:${softMap[k.color]};color:${colorMap[k.color]}">${k.icon}</div>
+      <span class="kpi-spark"><canvas id="spark${i}"></canvas></span>
+    </div>
+    <div>
+      <div class="kpi-label">${k.label}</div>
+      <div class="kpi-value" id="kpiVal${i}">${k.prefix}${k.value.toLocaleString('en-US')}</div>
+    </div>
+    <div class="kpi-bottom">
+      <div class="kpi-delta ${trendColor==='red'?'down':'up'}" style="color:${colorMap[trendColor]}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">${arrowUp?'<path d="M5 19L19 5M19 5H9M19 5V15"/>':'<path d="M19 5L5 19M5 19H15M5 19V9"/>'}</svg>
+        ${Math.abs(k.delta)}%
+      </div>
+      <span style="font-size:10.5px;color:var(--text-3);">vs last period</span>
+    </div>`;
+  kpiRow.appendChild(card);
+});
+
+setTimeout(()=>{
+  kpis.forEach((k,i)=>{
+    new Chart(document.getElementById('spark'+i), {
+      type:'line',
+      data:{labels:k.spark.map((_,x)=>x), datasets:[{data:k.spark, borderColor:colorMap[k.good===false?'red':'emerald'].replace('var(','').replace(')',''), borderWidth:2, pointRadius:0, tension:.4, fill:true,
+        backgroundColor: ctx=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,28); const c = k.good===false ? 'rgba(240,105,123,' : 'rgba(31,206,138,'; g.addColorStop(0,c+'0.25)'); g.addColorStop(1,c+'0)'); return g;}
+      }]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false}},elements:{point:{radius:0}}}
+    });
+  });
+},10);
+
+/* ===================== REVENUE VS EXPENSE LINE ===================== */
+new Chart(document.getElementById('revExpChart'), {
+  type:'line',
+  data:{
+    labels:months,
+    datasets:[
+      {label:'Revenue', data:revenue, borderColor:'#1FCE8A', backgroundColor:'rgba(31,206,138,0.10)', borderWidth:2.5, tension:.4, fill:true, pointRadius:0, pointHoverRadius:5},
+      {label:'Expenses', data:expenses, borderColor:'#F0697B', backgroundColor:'rgba(240,105,123,0.06)', borderWidth:2.5, tension:.4, fill:true, pointRadius:0, pointHoverRadius:5}
+    ]
+  },
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:{display:false}, tooltip:{backgroundColor:'#171D2C', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10, titleColor:'#EDF1F7', bodyColor:'#9AA6B8', callbacks:{label:(c)=>` ${c.dataset.label}: ${fmtCompact(c.parsed.y*1000)}`}}},
+    scales:{
+      x:{grid:{display:false}, ticks:{font:{size:11}}},
+      y:{grid:{color:gridColor}, ticks:{callback:(v)=>'$'+v+'K', font:{size:11}}}
+    }
+  }
+});
+
+/* ===================== PROFIT MARGIN GAUGE ===================== */
+new Chart(document.getElementById('marginGauge'), {
+  type:'doughnut',
+  data:{datasets:[{data:[26.7,73.3], backgroundColor:['#1FCE8A','rgba(255,255,255,0.06)'], borderWidth:0}]},
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    circumference:180, rotation:270, cutout:'78%',
+    plugins:{legend:{display:false}, tooltip:{enabled:false}}
+  }
+});
+
+/* ===================== CASH FLOW AREA ===================== */
+new Chart(document.getElementById('cashFlowChart'), {
+  type:'line',
+  data:{labels:months, datasets:[{
+    label:'Net Cash Flow', data:cashFlow, borderColor:'#5B8DEF', borderWidth:2.5, tension:.4, pointRadius:0, pointHoverRadius:5, fill:true,
+    segment:{borderColor:ctx=>ctx.p0.parsed.y<0||ctx.p1.parsed.y<0?'#F0697B':'#5B8DEF'},
+    backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,220); g.addColorStop(0,'rgba(91,141,239,0.28)'); g.addColorStop(1,'rgba(91,141,239,0)'); return g;}
+  }]},
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{backgroundColor:'#171D2C', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10, titleColor:'#EDF1F7', bodyColor:'#9AA6B8', callbacks:{label:(c)=>` Net: ${fmtCompact(c.parsed.y*1000)}`}}},
+    scales:{x:{grid:{display:false}, ticks:{font:{size:11}}}, y:{grid:{color:gridColor}, ticks:{callback:(v)=>'$'+v+'K', font:{size:11}}}}
+  }
+});
+
+/* ===================== INCOME STACKED BAR ===================== */
+new Chart(document.getElementById('incomeStackChart'), {
+  type:'bar',
+  data:{labels:months, datasets:[
+    {label:'Product', data:incomeStreams.product, backgroundColor:'#1FCE8A'},
+    {label:'Services', data:incomeStreams.services, backgroundColor:'#5B8DEF'},
+    {label:'Subscriptions', data:incomeStreams.subs, backgroundColor:'#F0B254'},
+    {label:'Other', data:incomeStreams.other, backgroundColor:'#6B7686'}
+  ]},
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{backgroundColor:'#171D2C', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10, titleColor:'#EDF1F7', bodyColor:'#9AA6B8', mode:'index', callbacks:{label:(c)=>` ${c.dataset.label}: ${fmtCompact(c.parsed.y*1000)}`}}},
+    scales:{x:{stacked:true, grid:{display:false}, ticks:{font:{size:11}}}, y:{stacked:true, grid:{color:gridColor}, ticks:{callback:(v)=>'$'+v+'K', font:{size:11}}}}
+  }
+});
+
+/* ===================== BUDGET DONUT ===================== */
+new Chart(document.getElementById('budgetDonut'), {
+  type:'doughnut',
+  data:{datasets:[{data:[78,22], backgroundColor:['#1FCE8A','rgba(255,255,255,0.07)'], borderWidth:0, borderRadius:6}]},
+  options:{responsive:true,maintainAspectRatio:false,cutout:'74%',plugins:{legend:{display:false},tooltip:{enabled:false}}}
+});
+
+/* ===================== EXPENSE PIE ===================== */
+new Chart(document.getElementById('expensePie'), {
+  type:'pie',
+  data:{labels:['Payroll','Marketing','Operations','R&D','Other'], datasets:[{data:[48,18,15,12,7], backgroundColor:['#1FCE8A','#5B8DEF','#F0B254','#9B6BF0','#6B7686'], borderColor:'#10141F', borderWidth:2}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}, tooltip:{backgroundColor:'#171D2C', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10, titleColor:'#EDF1F7', bodyColor:'#9AA6B8', callbacks:{label:(c)=>` ${c.label}: ${c.parsed}%`}}}}
+});
+
+/* ===================== FORECAST CHART ===================== */
+const forecastLabels = ['Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan'];
+new Chart(document.getElementById('forecastChart'), {
+  type:'line',
+  data:{labels:forecastLabels, datasets:[
+    {label:'Actual', data:[...forecastHist, null,null,null,null,null,null], borderColor:'#1FCE8A', borderWidth:2.5, pointRadius:0, tension:.4},
+    {label:'Forecast', data:[null,null,null,forecastHist[3],...forecastFuture], borderColor:'#5B8DEF', borderDash:[5,4], borderWidth:2.5, pointRadius:0, tension:.4},
+    {label:'Upper', data:[null,null,null,forecastHist[3],...forecastHigh], borderColor:'transparent', pointRadius:0, fill:'+1', backgroundColor:'rgba(91,141,239,0.08)'},
+    {label:'Lower', data:[null,null,null,forecastHist[3],...forecastLow], borderColor:'transparent', pointRadius:0}
+  ]},
+  options:{
+    responsive:true,maintainAspectRatio:false,
+    plugins:{legend:{display:false}, tooltip:{backgroundColor:'#171D2C', borderColor:'rgba(255,255,255,0.1)', borderWidth:1, padding:10, titleColor:'#EDF1F7', bodyColor:'#9AA6B8', filter:(item)=>item.dataset.label==='Actual'||item.dataset.label==='Forecast', callbacks:{label:(c)=>` ${c.dataset.label}: ${fmtCompact(c.parsed.y*1000)}`}}},
+    scales:{x:{grid:{display:false}, ticks:{font:{size:10}}}, y:{grid:{color:gridColor}, ticks:{callback:(v)=>'$'+v+'K', font:{size:10}}}}
+  }
+});
+
+/* ===================== TRANSACTIONS TABLE ===================== */
+const categoryFilter = document.getElementById('categoryFilter');
+[...new Set(txCategories)].forEach(c=>{
+  const o=document.createElement('option'); o.value=c; o.textContent=c; categoryFilter.appendChild(o);
+});
+
+let sortKey='date', sortDir=-1, page=1, perPage=8;
+const txSearch = document.getElementById('txSearch');
+const statusFilter = document.getElementById('statusFilter');
+
+function getFiltered(){
+  const q = txSearch.value.toLowerCase();
+  const cat = categoryFilter.value;
+  const st = statusFilter.value;
+  return transactions.filter(t=>{
+    if(cat && t.category!==cat) return false;
+    if(st && t.status!==st) return false;
+    if(q && !(t.description.toLowerCase().includes(q) || t.category.toLowerCase().includes(q) || t.account.toLowerCase().includes(q))) return false;
+    return true;
+  }).sort((a,b)=>{
+    let av=a[sortKey], bv=b[sortKey];
+    if(typeof av==='string'){av=av.toLowerCase(); bv=bv.toLowerCase();}
+    return av>bv ? sortDir : av<bv ? -sortDir : 0;
+  });
+}
+
+function renderTable(){
+  const filtered = getFiltered();
+  const totalPages = Math.max(1, Math.ceil(filtered.length/perPage));
+  if(page>totalPages) page=totalPages;
+  const start = (page-1)*perPage;
+  const pageItems = filtered.slice(start, start+perPage);
+  const tbody = document.getElementById('txBody');
+  tbody.innerHTML = pageItems.map(t=>`
+    <tr>
+      <td class="mono">${t.date}</td>
+      <td>${t.description}</td>
+      <td><span class="cat-tag">${t.category}</span></td>
+      <td>${t.account}</td>
+      <td class="${t.amount>=0?'amt-pos':'amt-neg'}">${t.amount>=0?'+':''}${fmtMoney(t.amount, true)}</td>
+      <td><span class="status-pill status-${t.status.toLowerCase()}">${t.status}</span></td>
+    </tr>`).join('');
+  document.getElementById('txCount').textContent = `Showing ${pageItems.length} of ${filtered.length} transactions`;
+
+  const pager = document.getElementById('pager');
+  pager.innerHTML='';
+  for(let p=1;p<=totalPages;p++){
+    const b=document.createElement('button');
+    b.textContent=p; if(p===page) b.classList.add('active');
+    b.onclick=()=>{page=p; renderTable();};
+    pager.appendChild(b);
+  }
+  document.querySelectorAll('#txTable thead th').forEach(th=>{
+    const arrow = th.querySelector('.sort-arrow');
+    arrow.textContent = th.dataset.key===sortKey ? (sortDir===1?'▲':'▼') : '';
+  });
+}
+document.querySelectorAll('#txTable thead th').forEach(th=>{
+  th.addEventListener('click', ()=>{
+    const key = th.dataset.key;
+    if(sortKey===key) sortDir*=-1; else {sortKey=key; sortDir=1;}
+    renderTable();
+  });
+});
+txSearch.addEventListener('input', ()=>{page=1; renderTable();});
+categoryFilter.addEventListener('change', ()=>{page=1; renderTable();});
+statusFilter.addEventListener('change', ()=>{page=1; renderTable();});
+renderTable();
+
+document.getElementById('exportCsvBtn').addEventListener('click', ()=>{
+  const rows = getFiltered();
+  const header = ['Date','Description','Category','Account','Amount','Status'];
+  const csv = [header.join(',')].concat(rows.map(t=>[t.date,`"${t.description}"`,t.category,`"${t.account}"`,t.amount,t.status].join(','))).join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='transactions.csv'; a.click();
+  URL.revokeObjectURL(url);
+});
+document.getElementById('exportPdfBtn').addEventListener('click', ()=>window.print());
+
+/* ===================== WIDGETS ===================== */
+const invoices = [
+  {name:'Nimbus Retail Co.', sub:'Due Jul 02 · Net 30', amt:48200, tag:'chip-amber'},
+  {name:'Solstice Manufacturing', sub:'Due Jul 08 · Net 45', amt:112400, tag:'chip-navy'},
+  {name:'Aurora Health Systems', sub:'Due Jul 12 · Net 30', amt:27650, tag:'chip-navy'},
+  {name:'Brightline Logistics', sub:'Due Jul 19 · Net 60', amt:89300, tag:'chip-navy'},
+  {name:'Cascade Partners LLP', sub:'Due Jul 26 · Net 30', amt:15400, tag:'chip-navy'},
+];
+document.getElementById('invoiceList').innerHTML = invoices.map(i=>`
+  <div class="w-row">
+    <div class="w-left"><div class="w-ic" style="background:var(--navy-accent-soft);color:var(--navy-accent);">${i.name.slice(0,2).toUpperCase()}</div>
+      <div><div class="w-name">${i.name}</div><div class="w-sub">${i.sub}</div></div></div>
+    <div class="w-right"><div class="w-amt">${fmtMoney(i.amt)}</div></div>
+  </div>`).join('');
+
+const reminders = [
+  {name:'Vendor — CloudHost Inc.', sub:'Due in 2 days', amt:18200, urgent:true},
+  {name:'Office Lease — Q3', sub:'Due in 4 days', amt:42000, urgent:true},
+  {name:'Insurance Premium', sub:'Due in 9 days', amt:9800, urgent:false},
+  {name:'Equipment Financing', sub:'Due in 14 days', amt:6400, urgent:false},
+];
+document.getElementById('reminderList').innerHTML = reminders.map(r=>`
+  <div class="w-row">
+    <div class="w-left"><div class="w-ic" style="background:${r.urgent?'var(--red-soft)':'var(--bg-elevated)'};color:${r.urgent?'var(--red)':'var(--text-2)'};">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></div>
+      <div><div class="w-name">${r.name}</div><div class="w-sub" style="color:${r.urgent?'var(--red)':'var(--text-3)'}">${r.sub}</div></div></div>
+    <div class="w-right"><div class="w-amt">${fmtMoney(r.amt)}</div></div>
+  </div>`).join('');
+
+const holdings = [
+  {sym:'ETF', name:'Diversified Index Fund', sub:'42% allocation', val:1193600, chg:5.2},
+  {sym:'BND', name:'Corporate Bond Ladder', sub:'28% allocation', val:795700, chg:1.8},
+  {sym:'TBL', name:'T-Bill Reserve', sub:'18% allocation', val:511546, chg:0.6},
+  {sym:'PE', name:'Private Equity Co-invest', sub:'12% allocation', val:341074, chg:11.4},
+];
+document.getElementById('holdingsList').innerHTML = holdings.map(h=>`
+  <div class="hold-row">
+    <div class="hold-left"><div class="hold-sym">${h.sym}</div><div><div class="hold-name">${h.name}</div><div class="hold-sub">${h.sub}</div></div></div>
+    <div class="hold-right"><div class="hold-val">${fmtMoney(h.val)}</div><div class="hold-sub" style="color:${h.chg>=0?'var(--emerald)':'var(--red)'}">${h.chg>=0?'+':''}${h.chg}%</div></div>
+  </div>`).join('');
+
+new Chart(document.getElementById('portfolioSpark'), {
+  type:'line',
+  data:{labels:Array(12).fill(''), datasets:[{data:[2.45,2.5,2.48,2.55,2.6,2.58,2.65,2.7,2.68,2.75,2.8,2.84], borderColor:'#1FCE8A', borderWidth:2, pointRadius:0, tension:.4, fill:true,
+    backgroundColor:(ctx)=>{const g=ctx.chart.ctx.createLinearGradient(0,0,0,60); g.addColorStop(0,'rgba(31,206,138,0.22)'); g.addColorStop(1,'rgba(31,206,138,0)'); return g;}}]},
+  options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{enabled:false}},scales:{x:{display:false},y:{display:false}}}
+});
+
+const fxRates = [
+  {pair:'USD / EUR', rate:0.9241, chg:-0.12},
+  {pair:'USD / GBP', rate:0.7886, chg:0.08},
+  {pair:'USD / JPY', rate:156.42, chg:0.34},
+  {pair:'USD / INR', rate:85.61, chg:-0.05},
+  {pair:'USD / CNY', rate:7.24, chg:0.02},
+];
+document.getElementById('fxList').innerHTML = fxRates.map(f=>`
+  <div class="fx-row">
+    <div class="fx-pair">${f.pair}</div>
+    <div class="fx-rate">${f.rate}</div>
+    <div class="fx-chg" style="color:${f.chg>=0?'var(--emerald)':'var(--red)'}">${f.chg>=0?'+':''}${f.chg}%</div>
+  </div>`).join('');
+
+/* calendar */
+const calGrid = document.getElementById('calGrid');
+const dows=['S','M','T','W','T','F','S'];
+let calHtml = dows.map(d=>`<div class="cal-dow">${d}</div>`).join('');
+const firstDow = new Date(2026,7,1).getDay();
+const daysInMonth = 31;
+const eventDays = [5,14,28];
+for(let i=0;i<firstDow;i++) calHtml+='<div class="cal-day muted"></div>';
+for(let d=1;d<=daysInMonth;d++){
+  let cls='cal-day';
+  if(d===25) cls+=' today';
+  if(eventDays.includes(d)) cls+=' event';
+  calHtml+=`<div class="${cls}">${d}</div>`;
+}
+calGrid.innerHTML = calHtml;
+
+/* ===================== INTERACTIVITY: dropdowns, sidebar, nav ===================== */
+function setupDropdown(id, btnId){
+  const dd = document.getElementById(id);
+  const btn = document.getElementById(btnId);
+  btn.addEventListener('click', (e)=>{
+    e.stopPropagation();
+    document.querySelectorAll('.dropdown').forEach(d=>{if(d!==dd) d.classList.remove('open');});
+    dd.classList.toggle('open');
+  });
+}
+setupDropdown('dateDropdown','dateRangeBtn');
+setupDropdown('notifDropdown','notifBtn');
+setupDropdown('profileDropdown','profileBtn');
+document.addEventListener('click', ()=>document.querySelectorAll('.dropdown').forEach(d=>d.classList.remove('open')));
+document.querySelectorAll('#dateDropdownPanel .dd-item').forEach(item=>{
+  item.addEventListener('click', ()=>{document.getElementById('dateRangeLabel').textContent = item.dataset.range;});
+});
+
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    item.classList.add('active');
+    document.querySelector('.page-title').textContent = item.dataset.page;
+  });
+});
+
+document.getElementById('collapseBtn').addEventListener('click', ()=>{
+  document.getElementById('app').classList.toggle('collapsed');
+});
+document.getElementById('mobileToggle').addEventListener('click', ()=>{
+  document.getElementById('sidebar').classList.toggle('mobile-open');
+});
+
+/* ===================== REAL-TIME SIMULATION ===================== */
+setInterval(()=>{
+  const idx = Math.floor(Math.random()*kpis.length);
+  const el = document.getElementById('kpiVal'+idx);
+  if(!el) return;
+  const k = kpis[idx];
+  const jitter = k.value * (Math.random()*0.004);
+  const newVal = Math.round(k.value + (Math.random()>0.5?jitter:-jitter));
+  el.textContent = k.prefix + newVal.toLocaleString('en-US');
+  el.parentElement.classList.add('flash');
+  setTimeout(()=>el.parentElement.classList.remove('flash'), 800);
+}, 4000);
+</script>
+</body>
+</html>
